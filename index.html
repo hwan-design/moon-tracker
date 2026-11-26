@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="주기">
+<meta name="theme-color" content="#ffffff">
+<title>주기</title>
+<style>
+:root{--red:#f26b4a;--red-l:#fde7e1;--red-p:#fbd3c8;--green:#5cb85c;--green-l:#e8f8e8;--ink:#222;--sub:#888;--line:#eee}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif;color:var(--ink);background:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:20px 20px 8px}
+#dday{font-size:26px;font-weight:700;line-height:1.35}
+#dday b{color:var(--red)}
+#sub{color:var(--sub);font-size:14px;margin-top:4px}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:12px 20px}
+.nav h2{margin:0;font-size:20px}
+.nav button{border:0;background:none;font-size:22px;padding:4px 10px;color:var(--ink)}
+.nav .today{font-size:13px;border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;color:var(--sub);padding:0 8px}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);padding:0 8px;row-gap:4px}
+.d{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:6px;font-size:16px;position:relative;border-top:1px solid var(--line)}
+.d.out{color:#ccc}
+.d .n{width:32px;height:32px;line-height:32px;border-radius:50%;text-align:center}
+.d.today .n{border:1.5px solid var(--ink)}
+.d .bar{position:absolute;left:0;right:0;bottom:10px;height:8px}
+.d.rec .bar{background:var(--red)}
+.d.est .bar{background:var(--red-p)}
+.d.pred .bar{background:var(--red-l);border-top:1px dashed var(--red);border-bottom:1px dashed var(--red)}
+.d.fert .bar{background:var(--green-l)}
+.d.ovu .bar{background:var(--green)}
+.d .tag{position:absolute;bottom:20px;font-size:10px;color:var(--red)}
+.d.ovu .tag{color:var(--green)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--sub);padding:14px}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.tools{display:flex;gap:8px;justify-content:center;padding:4px 20px 30px;flex-wrap:wrap}
+.tools button,.tools label{border:1px solid var(--line);background:#fafafa;border-radius:10px;padding:10px 14px;font-size:14px;color:var(--ink)}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.12);padding:20px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .2s}
+#sheet.on{transform:none}
+#sheet h3{margin:0 0 4px}
+#sheet p{margin:0 0 14px;color:var(--sub);font-size:14px}
+#sheet button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;margin-top:8px;background:#f3f3f3;color:var(--ink)}
+#sheet button.pri{background:var(--red);color:#fff}
+#sheet button.del{color:#d33}
+#dim{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none}
+#dim.on{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div id="dday"></div>
+  <div id="sub"></div>
+</header>
+<div class="nav">
+  <button id="prev">‹</button>
+  <h2 id="title"></h2>
+  <div><button class="today" id="tdy">오늘</button><button id="next">›</button></div>
+</div>
+<div class="week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+<div id="cal"></div>
+<div class="legend">
+  <span><i style="background:var(--red)"></i>기록</span>
+  <span><i style="background:var(--red-p)"></i>추정</span>
+  <span><i style="background:var(--red-l);border:1px dashed var(--red)"></i>예상</span>
+  <span><i style="background:var(--green-l)"></i>가임기</span>
+  <span><i style="background:var(--green)"></i>배란일</span>
+</div>
+<div class="tools">
+  <label>CSV 불러오기<input type="file" id="csv" accept=".csv" hidden></label>
+  <button id="exp">백업 내보내기</button>
+  <label>백업 복원<input type="file" id="imp" accept=".json" hidden></label>
+</div>
+<div id="dim"></div>
+<div id="sheet"></div>
+
+<script>
+// ===== 설정 (해피문데이와 동일한 규칙) =====
+const CYCLE = 28;      // 다음 시작 = 마지막 시작 + 28일
+const PERIOD = 4;      // 기간 4일
+const OVU = 14;        // 배란일 = 시작 + 14일
+const FW = [-4, 2];    // 가임기 = 배란일 -4 ~ +2
+const N_PRED = 12;     // 예측할 주기 수
+const KEY = 'moon.records.v1';
+
+// ===== 날짜 유틸 (UTC 기준으로 시간대 문제 제거) =====
+const P = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y,m-1,d); };
+const F = t => new Date(t).toISOString().slice(0,10);
+const add = (s,n) => F(P(s) + n*864e5);
+const diff = (a,b) => Math.round((P(a)-P(b))/864e5);
+const todayStr = () => { const n=new Date(); return F(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())); };
+
+// ===== 저장소 =====
+let recs = load();  // [{start, days, source:'recorded'|'estimated'}]
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
+function save(){ recs.sort((a,b)=>a.start<b.start?-1:1); try{ localStorage.setItem(KEY, JSON.stringify(recs)); }catch(e){ alert('저장 실패: '+e.message); } render(); }
+
+// ===== 예측: 마지막 시작일 기준으로 매번 새로 계산 =====
+function predictions(){
+  if(!recs.length) return [];
+  let s = recs[recs.length-1].start, out=[];
+  for(let i=0;i<N_PRED;i++){ s = add(s, CYCLE); out.push({start:s, days:PERIOD, source:'predicted'}); }
+  return out;
+}
+
+// 날짜별 상태 맵
+function dayMap(){
+  const m = {};
+  const all = [...recs, ...predictions()];
+  for(const r of all){
+    const o = add(r.start, OVU);
+    for(let k=FW[0];k<=FW[1];k++){ const d=add(o,k); if(!m[d]) m[d]={}; m[d].fert=true; }
+    (m[o]=m[o]||{}).ovu = true;
+  }
+  for(const r of all){
+    for(let k=0;k<r.days;k++){ const d=add(r.start,k); (m[d]=m[d]||{}).per = r.source; if(k===0) m[d].first=true; }
+  }
+  return m;
+}
+
+// ===== 화면 =====
+let view = (()=>{ const t=todayStr(); return t.slice(0,7); })();
+function render(){
+  const t = todayStr(), map = dayMap();
+  // 상단 D-day
+  const dd = document.getElementById('dday'), sub = document.getElementById('sub');
+  const cur = [...recs].reverse().find(r => r.start<=t);
+  const next = predictions()[0];
+  if(cur && diff(t,cur.start) < cur.days){
+    dd.innerHTML = `생리 <b>${diff(t,cur.start)+1}일째</b>`;
+  } else if(next){
+    const n = diff(next.start, t);
+    dd.innerHTML = n>0 ? `다음 생리까지 <b>${n}일</b>` : n===0 ? `오늘 <b>생리 예정일</b>` : `예정일보다 <b>${-n}일</b> 지났어요`;
+  } else dd.textContent = '기록을 추가해 주세요';
+  sub.textContent = '';
+  if(next){ const o=add(recs[recs.length-1].start,OVU); sub.textContent = `다음 예정일 ${next.start.slice(5).replace('-','/')} · 이번 배란일 ${o.slice(5).replace('-','/')}`; }
+
+  // 달력
+  const [y,mo] = view.split('-').map(Number);
+  document.getElementById('title').textContent = `${y}년 ${mo}월`;
+  const first = `${view}-01`, dow = new Date(P(first)).getUTCDay();
+  const cal = document.getElementById('cal'); cal.innerHTML='';
+  for(let i=0;i<42;i++){
+    const d = add(first, i-dow), st = map[d]||{};
+    if(i>=35 && d.slice(0,7)!==view) break;
+    const el = document.createElement('div');
+    el.className = 'd' + (d.slice(0,7)!==view?' out':'') + (d===t?' today':'')
+      + (st.per==='recorded'?' rec':st.per==='estimated'?' est':st.per==='predicted'?' pred':st.ovu?' ovu':st.fert?' fert':'');
+    el.innerHTML = `<span class="n">${+d.slice(8)}</span><span class="bar"></span>`
+      + (st.first&&st.per==='predicted'?'<span class="tag">예상</span>':'') + (st.ovu&&!st.per?'<span class="tag">배란</span>':'');
+    el.onclick = () => openSheet(d);
+    cal.appendChild(el);
+  }
+}
+
+// ===== 날짜 탭 → 액션 =====
+function openSheet(d){
+  const sh = document.getElementById('sheet');
+  const hit = recs.find(r => d>=r.start && diff(d,r.start)<r.days);
+  const prev = [...recs].reverse().find(r => r.start<d);
+  let h = `<h3>${+d.slice(5,7)}월 ${+d.slice(8)}일</h3>`;
+  if(hit){
+    h += `<p>${hit.source==='estimated'?'추정':'기록된'} 생리 (${hit.start.slice(5)} 시작, ${hit.days}일)</p>`;
+    if(hit.source==='estimated') h += `<button class="pri" data-a="confirm">실제 기록으로 확정</button>`;
+    if(d!==hit.start) h += `<button data-a="end">이 날 끝났어요</button>`;
+    h += `<button data-a="move">시작일을 이 날로 옮기기</button><button class="del" data-a="del">이 기록 삭제</button>`;
+  } else {
+    h += `<p>여기서 시작하면 이후 예정일이 다시 계산돼요</p><button class="pri" data-a="start">생리 시작</button>`;
+    if(prev && diff(d,prev.start) < 12) h += `<button data-a="endprev">${prev.start.slice(5)} 시작한 생리, 이 날 끝남</button>`;
+  }
+  h += `<button data-a="close">닫기</button>`;
+  sh.innerHTML = h;
+  sh.querySelectorAll('button').forEach(b => b.onclick = () => act(b.dataset.a, d, hit, prev));
+  sh.classList.add('on'); document.getElementById('dim').classList.add('on');
+}
+function closeSheet(){ document.getElementById('sheet').classList.remove('on'); document.getElementById('dim').classList.remove('on'); }
+document.getElementById('dim').onclick = closeSheet;
+
+function act(a, d, hit, prev){
+  if(a==='start'){
+    // 같은 주기 안의 추정값은 실제 기록으로 대체
+    recs = recs.filter(r => !(r.source==='estimated' && Math.abs(diff(r.start,d))<15));
+    recs.push({start:d, days:PERIOD, source:'recorded'});
+  }
+  if(a==='confirm') hit.source='recorded';
+  if(a==='end') hit.days = diff(d,hit.start)+1;
+  if(a==='endprev') prev.days = diff(d,prev.start)+1;
+  if(a==='move'){ hit.days = Math.max(1, hit.days - diff(d,hit.start)); hit.start = d; hit.source='recorded'; }
+  if(a==='del' && confirm('이 기록을 삭제할까요?')) recs = recs.filter(r => r!==hit);
+  closeSheet(); if(a!=='close') save();
+}
+
+// ===== 이동 =====
+const shift = n => { const [y,m]=view.split('-').map(Number); const t=new Date(Date.UTC(y,m-1+n,1)); view=F(t).slice(0,7); render(); };
+document.getElementById('prev').onclick = () => shift(-1);
+document.getElementById('next').onclick = () => shift(1);
+document.getElementById('tdy').onclick = () => { view = todayStr().slice(0,7); render(); };
+let sx=null; document.getElementById('cal').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+document.getElementById('cal').addEventListener('touchend',e=>{ if(sx==null)return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>60) shift(dx<0?1:-1); sx=null; });
+
+// ===== 불러오기 / 백업 =====
+document.getElementById('csv').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  const lines = (await f.text()).replace(/^﻿/,'').trim().split(/\r?\n/);
+  const head = lines.shift().split(',');
+  const iS=head.indexOf('start_date'), iD=head.indexOf('period_days'), iSrc=head.indexOf('source');
+  const got = lines.map(l=>l.split(',')).filter(c => c[iSrc]!=='predicted')
+    .map(c => ({start:c[iS], days:+c[iD]||PERIOD, source:c[iSrc]==='estimated'?'estimated':'recorded'}));
+  if(!got.length) return alert('불러올 기록이 없어요');
+  if(recs.length && !confirm(`기존 기록 ${recs.length}개를 CSV ${got.length}개로 바꿀까요?`)) return;
+  recs = got; save(); alert(`${got.length}개 불러왔어요`); e.target.value='';
+};
+document.getElementById('exp').onclick = () => {
+  const blob = new Blob([JSON.stringify({v:1, exported:new Date().toISOString(), records:recs}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `moon-backup-${todayStr()}.json`; a.click();
+};
+document.getElementById('imp').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ const j = JSON.parse(await f.text()); if(!Array.isArray(j.records)) throw 0;
+    if(confirm(`백업의 ${j.records.length}개 기록으로 바꿀까요?`)){ recs = j.records; save(); } }
+  catch(_){ alert('백업 파일이 아니에요'); }
+  e.target.value='';
+};
+
+render();
+</script>
+</body>
+</html>
