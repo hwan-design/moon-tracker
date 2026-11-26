@@ -14,10 +14,21 @@
 :root{--red:#f26b4a;--red-l:#fde7e1;--red-p:#fbd3c8;--green:#5cb85c;--green-l:#e8f8e8;--ink:#222;--sub:#888;--line:#eee}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif;color:var(--ink);background:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{padding:20px 20px 8px}
+.hide{display:none!important}
+#login{min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#login img{width:88px;height:88px;border-radius:22px}
+#login h1{margin:0;font-size:24px}
+#login p{margin:0;color:var(--sub);font-size:14px;line-height:1.5}
+.btn{border:0;border-radius:12px;padding:14px 20px;font-size:16px;background:var(--red);color:#fff}
+.btn.gray{background:#f3f3f3;color:var(--ink)}
+header{padding:16px 20px 8px;position:relative}
+#who{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#who button{border:0;background:none;color:var(--sub);font-size:12px;text-decoration:underline;padding:0}
+#role{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#f3f3f3;margin-left:6px}
 #dday{font-size:26px;font-weight:700;line-height:1.35}
 #dday b{color:var(--red)}
 #sub{color:var(--sub);font-size:14px;margin-top:4px}
+#sync{font-size:11px;color:#bbb;margin-top:2px}
 .nav{display:flex;align-items:center;justify-content:space-between;padding:12px 20px}
 .nav h2{margin:0;font-size:20px}
 .nav button{border:0;background:none;font-size:22px;padding:4px 10px;color:var(--ink)}
@@ -40,66 +51,158 @@ header{padding:20px 20px 8px}
 .legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .tools{display:flex;gap:8px;justify-content:center;padding:4px 20px 30px;flex-wrap:wrap}
 .tools button,.tools label{border:1px solid var(--line);background:#fafafa;border-radius:10px;padding:10px 14px;font-size:14px;color:var(--ink)}
-#sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.12);padding:20px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .2s}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.12);padding:20px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .2s;max-height:85vh;overflow:auto}
 #sheet.on{transform:none}
 #sheet h3{margin:0 0 4px}
 #sheet p{margin:0 0 14px;color:var(--sub);font-size:14px}
 #sheet button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:16px;margin-top:8px;background:#f3f3f3;color:var(--ink)}
 #sheet button.pri{background:var(--red);color:#fff}
 #sheet button.del{color:#d33}
+#sheet .row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+#sheet .row button{width:auto;margin:0;padding:6px 12px;font-size:13px;color:#d33}
+#sheet input{width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;margin-top:12px}
 #dim{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none}
 #dim.on{display:block}
 </style>
 </head>
 <body>
-<header>
-  <div id="dday"></div>
-  <div id="sub"></div>
-</header>
-<div class="nav">
-  <button id="prev">‹</button>
-  <h2 id="title"></h2>
-  <div><button class="today" id="tdy">오늘</button><button id="next">›</button></div>
+
+<!-- 로그인 화면 -->
+<div id="login" class="hide">
+  <img src="icon-512.png" alt="">
+  <h1>주기</h1>
+  <p id="loginMsg">구글 계정으로 로그인해 주세요.<br>허용된 계정만 기록을 볼 수 있어요.</p>
+  <button class="btn" id="loginBtn">Google로 로그인</button>
 </div>
-<div class="week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
-<div id="cal"></div>
-<div class="legend">
-  <span><i style="background:var(--red)"></i>기록</span>
-  <span><i style="background:var(--red-p)"></i>추정</span>
-  <span><i style="background:var(--red-l);border:1px dashed var(--red)"></i>예상</span>
-  <span><i style="background:var(--green-l)"></i>가임기</span>
-  <span><i style="background:var(--green)"></i>배란일</span>
-</div>
-<div class="tools">
-  <label>CSV 불러오기<input type="file" id="csv" accept=".csv" hidden></label>
-  <button id="exp">백업 내보내기</button>
-  <label>백업 복원<input type="file" id="imp" accept=".json" hidden></label>
+
+<!-- 메인 -->
+<div id="app" class="hide">
+  <header>
+    <div id="who"><span><span id="email"></span><span id="role"></span></span><button id="logout">로그아웃</button></div>
+    <div id="dday"></div>
+    <div id="sub"></div>
+    <div id="sync"></div>
+  </header>
+  <div class="nav">
+    <button id="prev">‹</button>
+    <h2 id="title"></h2>
+    <div><button class="today" id="tdy">오늘</button><button id="next">›</button></div>
+  </div>
+  <div class="week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+  <div id="cal"></div>
+  <div class="legend">
+    <span><i style="background:var(--red)"></i>기록</span>
+    <span><i style="background:var(--red-p)"></i>추정</span>
+    <span><i style="background:var(--red-l);border:1px dashed var(--red)"></i>예상</span>
+    <span><i style="background:var(--green-l)"></i>가임기</span>
+    <span><i style="background:var(--green)"></i>배란일</span>
+  </div>
+  <div class="tools owner-only">
+    <button id="share">볼 수 있는 사람</button>
+    <label>CSV 불러오기<input type="file" id="csv" accept=".csv" hidden></label>
+    <button id="exp">백업 내보내기</button>
+    <label>백업 복원<input type="file" id="imp" accept=".json" hidden></label>
+  </div>
 </div>
 <div id="dim"></div>
 <div id="sheet"></div>
 
-<script>
-// ===== 설정 (해피문데이와 동일한 규칙) =====
-const CYCLE = 28;      // 다음 시작 = 마지막 시작 + 28일
-const PERIOD = 4;      // 기간 4일
-const OVU = 14;        // 배란일 = 시작 + 14일
-const FW = [-4, 2];    // 가임기 = 배란일 -4 ~ +2
-const KEY = 'moon.records.v1';
+<script type="module">
+// ===== Firebase 설정 (콘솔 → 프로젝트 설정 → 내 앱에서 복사) =====
+const firebaseConfig = {
+  apiKey: "PASTE_HERE",
+  authDomain: "PASTE_HERE",
+  projectId: "PASTE_HERE",
+  storageBucket: "PASTE_HERE",
+  messagingSenderId: "PASTE_HERE",
+  appId: "PASTE_HERE"
+};
+// 기록 주인 (보안 규칙 firestore.rules 의 OWNER 와 같아야 함)
+const OWNER = "eunhyelee5365@gmail.com";
+// 처음 만들 때 기본으로 넣을 '볼 수 있는 사람' (나중에 앱에서 추가/삭제 가능)
+const DEFAULT_VIEWERS = ["loldukhu@gmail.com"];
 
-// ===== 날짜 유틸 (UTC 기준으로 시간대 문제 제거) =====
+// ===== 예측 규칙 (해피문데이와 동일) =====
+const CYCLE = 28, PERIOD = 4, OVU = 14, FW = [-4, 2];
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, doc, onSnapshot, setDoc, updateDoc, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+const db = initializeFirestore(fb, { localCache: persistentLocalCache() });   // 오프라인에서도 열림
+const REF = doc(db, "trackers", "main");
+
+// ===== 상태 =====
+let recs = [], viewers = [], isOwner = false, unsub = null;
+const $ = id => document.getElementById(id);
+
+// ===== 날짜 유틸 =====
 const P = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y,m-1,d); };
 const F = t => new Date(t).toISOString().slice(0,10);
 const add = (s,n) => F(P(s) + n*864e5);
 const diff = (a,b) => Math.round((P(a)-P(b))/864e5);
 const todayStr = () => { const n=new Date(); return F(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())); };
 
-// ===== 저장소 =====
-let recs = load();  // [{start, days, source:'recorded'|'estimated'}]
-function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
-function save(){ recs.sort((a,b)=>a.start<b.start?-1:1); try{ localStorage.setItem(KEY, JSON.stringify(recs)); }catch(e){ alert('저장 실패: '+e.message); } render(); }
+// ===== 로그인 =====
+$('loginBtn').onclick = async () => {
+  const pv = new GoogleAuthProvider();
+  pv.setCustomParameters({ prompt: 'select_account' });
+  try { await signInWithPopup(auth, pv); }
+  catch(e){
+    if (['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))
+      return signInWithRedirect(auth, pv);
+    if (e.code !== 'auth/popup-closed-by-user') alert('로그인 실패: ' + e.code);
+  }
+};
+getRedirectResult(auth).catch(e => alert('로그인 실패: ' + e.code));
+$('logout').onclick = () => signOut(auth);
 
-// ===== 예측: 마지막 시작일 기준으로 매번 새로 계산 =====
-// 보고 있는 달 + 1달까지 끝없이 계산 (몇 년 뒤로 넘겨도 계속 보임)
+onAuthStateChanged(auth, user => {
+  if (unsub) { unsub(); unsub = null; }
+  if (!user) { $('app').classList.add('hide'); $('login').classList.remove('hide'); return; }
+  isOwner = user.email === OWNER;
+  $('email').textContent = user.email;
+  $('role').textContent = isOwner ? '주인' : '보기 전용';
+  document.querySelectorAll('.owner-only').forEach(e => e.classList.toggle('hide', !isOwner));
+  unsub = onSnapshot(REF, { includeMetadataChanges: true }, snap => {
+    const d = snap.data() || {};
+    recs = (d.records || []).slice().sort((a,b) => a.start < b.start ? -1 : 1);
+    viewers = snap.exists() ? (d.viewers || []) : DEFAULT_VIEWERS.slice();
+    $('sync').textContent = snap.metadata.hasPendingWrites ? '저장 중…' : snap.metadata.fromCache ? '오프라인 (마지막 저장본)' : '';
+    $('login').classList.add('hide'); $('app').classList.remove('hide');
+    if (isOwner && !snap.exists() && !snap.metadata.fromCache) migrateLocal();
+    render();
+  }, err => {
+    // 허용 목록에 없는 계정 → 규칙에서 거부됨
+    $('app').classList.add('hide'); $('login').classList.remove('hide');
+    $('loginMsg').innerHTML = `<b>${user.email}</b> 계정은 볼 권한이 없어요.<br>기록 주인에게 이 이메일을 추가해 달라고 하세요.`;
+    $('loginBtn').textContent = '다른 계정으로 로그인';
+    signOut(auth);
+  });
+});
+
+// ===== 저장 (주인만) =====
+async function save(){
+  if (!isOwner) return;
+  recs.sort((a,b) => a.start < b.start ? -1 : 1);
+  render();
+  try { await setDoc(REF, { records: recs, viewers, updatedAt: serverTimestamp() }); }
+  catch(e){ alert('저장 실패: ' + e.code); }
+}
+
+// 예전 버전(기기 저장)에서 쓰던 기록이 있으면 처음 한 번 옮기기
+function migrateLocal(){
+  let old = [];
+  try { old = JSON.parse(localStorage.getItem('moon.records.v1')) || []; } catch(_){}
+  if (old.length && confirm(`이 기기에 저장돼 있던 기록 ${old.length}개를 올릴까요?`)) { recs = old; save(); }
+}
+
+// ===== 예측: 마지막 시작일 기준, 보고 있는 달 + 1달까지 =====
+let view = todayStr().slice(0,7);
 function predictions(){
   if(!recs.length) return [];
   const [vy,vm] = view.split('-').map(Number);
@@ -108,44 +211,34 @@ function predictions(){
   while(true){ s = add(s, CYCLE); out.push({start:s, days:PERIOD, source:'predicted'}); if(s > until && out.length>1) break; }
   return out;
 }
-
-// 날짜별 상태 맵
 function dayMap(){
-  const m = {};
-  const all = [...recs, ...predictions()];
+  const m = {}, all = [...recs, ...predictions()];
   for(const r of all){
     const o = add(r.start, OVU);
-    for(let k=FW[0];k<=FW[1];k++){ const d=add(o,k); if(!m[d]) m[d]={}; m[d].fert=true; }
+    for(let k=FW[0];k<=FW[1];k++){ const d=add(o,k); (m[d]=m[d]||{}).fert=true; }
     (m[o]=m[o]||{}).ovu = true;
   }
-  for(const r of all){
-    for(let k=0;k<r.days;k++){ const d=add(r.start,k); (m[d]=m[d]||{}).per = r.source; if(k===0) m[d].first=true; }
-  }
+  for(const r of all) for(let k=0;k<r.days;k++){ const d=add(r.start,k); (m[d]=m[d]||{}).per=r.source; if(k===0) m[d].first=true; }
   return m;
 }
 
 // ===== 화면 =====
-let view = (()=>{ const t=todayStr(); return t.slice(0,7); })();
 function render(){
   const t = todayStr(), map = dayMap();
-  // 상단 D-day
-  const dd = document.getElementById('dday'), sub = document.getElementById('sub');
   const cur = [...recs].reverse().find(r => r.start<=t);
   const next = predictions()[0];
-  if(cur && diff(t,cur.start) < cur.days){
-    dd.innerHTML = `생리 <b>${diff(t,cur.start)+1}일째</b>`;
-  } else if(next){
+  const dd = $('dday');
+  if(cur && diff(t,cur.start) < cur.days) dd.innerHTML = `생리 <b>${diff(t,cur.start)+1}일째</b>`;
+  else if(next){
     const n = diff(next.start, t);
     dd.innerHTML = n>0 ? `다음 생리까지 <b>${n}일</b>` : n===0 ? `오늘 <b>생리 예정일</b>` : `예정일보다 <b>${-n}일</b> 지났어요`;
-  } else dd.textContent = '기록을 추가해 주세요';
-  sub.textContent = '';
-  if(next){ const o=add(recs[recs.length-1].start,OVU); sub.textContent = `다음 예정일 ${next.start.slice(5).replace('-','/')} · 이번 배란일 ${o.slice(5).replace('-','/')}`; }
+  } else dd.textContent = isOwner ? '기록을 추가해 주세요' : '아직 기록이 없어요';
+  $('sub').textContent = next ? `다음 예정일 ${next.start.slice(5).replace('-','/')} · 이번 배란일 ${add(recs[recs.length-1].start,OVU).slice(5).replace('-','/')}` : '';
 
-  // 달력
   const [y,mo] = view.split('-').map(Number);
-  document.getElementById('title').textContent = `${y}년 ${mo}월`;
+  $('title').textContent = `${y}년 ${mo}월`;
   const first = `${view}-01`, dow = new Date(P(first)).getUTCDay();
-  const cal = document.getElementById('cal'); cal.innerHTML='';
+  const cal = $('cal'); cal.innerHTML='';
   for(let i=0;i<42;i++){
     const d = add(first, i-dow), st = map[d]||{};
     if(i>=35 && d.slice(0,7)!==view) break;
@@ -154,14 +247,20 @@ function render(){
       + (st.per==='recorded'?' rec':st.per==='estimated'?' est':st.per==='predicted'?' pred':st.ovu?' ovu':st.fert?' fert':'');
     el.innerHTML = `<span class="n">${+d.slice(8)}</span><span class="bar"></span>`
       + (st.first&&st.per==='predicted'?'<span class="tag">예상</span>':'') + (st.ovu&&!st.per?'<span class="tag">배란</span>':'');
-    el.onclick = () => openSheet(d);
+    if (isOwner) el.onclick = () => openSheet(d);
     cal.appendChild(el);
   }
 }
 
-// ===== 날짜 탭 → 액션 =====
+// ===== 시트 =====
+function showSheet(html, bind){
+  const sh = $('sheet'); sh.innerHTML = html; bind(sh);
+  sh.classList.add('on'); $('dim').classList.add('on');
+}
+function closeSheet(){ $('sheet').classList.remove('on'); $('dim').classList.remove('on'); }
+$('dim').onclick = closeSheet;
+
 function openSheet(d){
-  const sh = document.getElementById('sheet');
   const hit = recs.find(r => d>=r.start && diff(d,r.start)<r.days);
   const prev = [...recs].reverse().find(r => r.start<d);
   let h = `<h3>${+d.slice(5,7)}월 ${+d.slice(8)}일</h3>`;
@@ -175,16 +274,10 @@ function openSheet(d){
     if(prev && diff(d,prev.start) < 12) h += `<button data-a="endprev">${prev.start.slice(5)} 시작한 생리, 이 날 끝남</button>`;
   }
   h += `<button data-a="close">닫기</button>`;
-  sh.innerHTML = h;
-  sh.querySelectorAll('button').forEach(b => b.onclick = () => act(b.dataset.a, d, hit, prev));
-  sh.classList.add('on'); document.getElementById('dim').classList.add('on');
+  showSheet(h, sh => sh.querySelectorAll('button').forEach(b => b.onclick = () => act(b.dataset.a, d, hit, prev)));
 }
-function closeSheet(){ document.getElementById('sheet').classList.remove('on'); document.getElementById('dim').classList.remove('on'); }
-document.getElementById('dim').onclick = closeSheet;
-
 function act(a, d, hit, prev){
   if(a==='start'){
-    // 같은 주기 안의 추정값은 실제 기록으로 대체
     recs = recs.filter(r => !(r.source==='estimated' && Math.abs(diff(r.start,d))<15));
     recs.push({start:d, days:PERIOD, source:'recorded'});
   }
@@ -196,39 +289,56 @@ function act(a, d, hit, prev){
   closeSheet(); if(a!=='close') save();
 }
 
-// ===== 이동 =====
-const shift = n => { const [y,m]=view.split('-').map(Number); const t=new Date(Date.UTC(y,m-1+n,1)); view=F(t).slice(0,7); render(); };
-document.getElementById('prev').onclick = () => shift(-1);
-document.getElementById('next').onclick = () => shift(1);
-document.getElementById('tdy').onclick = () => { view = todayStr().slice(0,7); render(); };
-let sx=null; document.getElementById('cal').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
-document.getElementById('cal').addEventListener('touchend',e=>{ if(sx==null)return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>60) shift(dx<0?1:-1); sx=null; });
+// 볼 수 있는 사람 관리
+function openShare(){
+  const list = viewers.map(v => `<div class="row"><span>${v}</span><button data-rm="${v}">삭제</button></div>`).join('') || '<p>아직 없어요</p>';
+  showSheet(`<h3>볼 수 있는 사람</h3><p>여기 추가된 구글 계정만 로그인해서 볼 수 있어요 (수정은 불가)</p>${list}
+    <input id="newV" type="email" placeholder="example@gmail.com" autocapitalize="off">
+    <button class="pri" id="addV">추가</button><button id="cls">닫기</button>`, sh => {
+    sh.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if(confirm(`${b.dataset.rm} 삭제할까요?`)){ viewers = viewers.filter(v => v!==b.dataset.rm); save().then(openShare); } });
+    sh.querySelector('#addV').onclick = () => {
+      const v = sh.querySelector('#newV').value.trim().toLowerCase();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return alert('이메일을 확인해 주세요');
+      if(!viewers.includes(v)) viewers.push(v);
+      save().then(openShare);
+    };
+    sh.querySelector('#cls').onclick = closeSheet;
+  });
+}
+$('share').onclick = openShare;
 
-// ===== 불러오기 / 백업 =====
-document.getElementById('csv').onchange = async e => {
+// ===== 이동 =====
+const shift = n => { const [y,m]=view.split('-').map(Number); view=F(Date.UTC(y,m-1+n,1)).slice(0,7); render(); };
+$('prev').onclick = () => shift(-1);
+$('next').onclick = () => shift(1);
+$('tdy').onclick = () => { view = todayStr().slice(0,7); render(); };
+let sx=null;
+$('cal').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+$('cal').addEventListener('touchend',e=>{ if(sx==null)return; const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>60) shift(dx<0?1:-1); sx=null; });
+
+// ===== 불러오기 / 백업 (주인만) =====
+$('csv').onchange = async e => {
   const f = e.target.files[0]; if(!f) return;
   const lines = (await f.text()).replace(/^﻿/,'').trim().split(/\r?\n/);
   const head = lines.shift().split(',');
   const iS=head.indexOf('start_date'), iD=head.indexOf('period_days'), iSrc=head.indexOf('source');
   const got = lines.map(l=>l.split(',')).filter(c => c[iSrc]!=='predicted')
     .map(c => ({start:c[iS], days:+c[iD]||PERIOD, source:c[iSrc]==='estimated'?'estimated':'recorded'}));
+  e.target.value='';
   if(!got.length) return alert('불러올 기록이 없어요');
   if(recs.length && !confirm(`기존 기록 ${recs.length}개를 CSV ${got.length}개로 바꿀까요?`)) return;
-  recs = got; save(); alert(`${got.length}개 불러왔어요`); e.target.value='';
+  recs = got; await save(); alert(`${got.length}개 불러왔어요`);
 };
-document.getElementById('exp').onclick = () => {
+$('exp').onclick = () => {
   const blob = new Blob([JSON.stringify({v:1, exported:new Date().toISOString(), records:recs}, null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `moon-backup-${todayStr()}.json`; a.click();
 };
-document.getElementById('imp').onchange = async e => {
-  const f = e.target.files[0]; if(!f) return;
+$('imp').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return; e.target.value='';
   try{ const j = JSON.parse(await f.text()); if(!Array.isArray(j.records)) throw 0;
     if(confirm(`백업의 ${j.records.length}개 기록으로 바꿀까요?`)){ recs = j.records; save(); } }
   catch(_){ alert('백업 파일이 아니에요'); }
-  e.target.value='';
 };
-
-render();
 </script>
 </body>
 </html>

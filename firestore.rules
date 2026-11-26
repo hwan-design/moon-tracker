@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 기록 주인 (index.html 의 OWNER 와 같아야 함)
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'eunhyelee5365@gmail.com';
+    }
+
+    // 주인이 앱에서 추가한 이메일만 읽기 가능
+    function isViewer() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in resource.data.viewers;
+    }
+
+    match /trackers/main {
+      allow read: if isOwner() || isViewer();
+      allow create, update: if isOwner()
+        && request.resource.data.records is list
+        && request.resource.data.viewers is list;
+      allow delete: if false;
+    }
+
+    // 그 외 경로는 전부 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
