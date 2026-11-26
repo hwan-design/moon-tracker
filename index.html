@@ -82,7 +82,6 @@ const CYCLE = 28;      // 다음 시작 = 마지막 시작 + 28일
 const PERIOD = 4;      // 기간 4일
 const OVU = 14;        // 배란일 = 시작 + 14일
 const FW = [-4, 2];    // 가임기 = 배란일 -4 ~ +2
-const N_PRED = 12;     // 예측할 주기 수
 const KEY = 'moon.records.v1';
 
 // ===== 날짜 유틸 (UTC 기준으로 시간대 문제 제거) =====
@@ -98,10 +97,13 @@ function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch
 function save(){ recs.sort((a,b)=>a.start<b.start?-1:1); try{ localStorage.setItem(KEY, JSON.stringify(recs)); }catch(e){ alert('저장 실패: '+e.message); } render(); }
 
 // ===== 예측: 마지막 시작일 기준으로 매번 새로 계산 =====
+// 보고 있는 달 + 1달까지 끝없이 계산 (몇 년 뒤로 넘겨도 계속 보임)
 function predictions(){
   if(!recs.length) return [];
+  const [vy,vm] = view.split('-').map(Number);
+  const until = F(Date.UTC(vy, vm+1, 7));
   let s = recs[recs.length-1].start, out=[];
-  for(let i=0;i<N_PRED;i++){ s = add(s, CYCLE); out.push({start:s, days:PERIOD, source:'predicted'}); }
+  while(true){ s = add(s, CYCLE); out.push({start:s, days:PERIOD, source:'predicted'}); if(s > until && out.length>1) break; }
   return out;
 }
 
